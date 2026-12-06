@@ -27,12 +27,16 @@ class _LaporanPageState extends State<LaporanPage> {
 
   Future<void> _refresh() async {
     final future = _load();
-    setState(() => _overview = future);
+    setState(() {
+      _overview = future;
+    });
     await future;
   }
 
   void _retry() {
-    setState(() => _overview = _load());
+    setState(() {
+      _overview = _load();
+    });
   }
 
   @override

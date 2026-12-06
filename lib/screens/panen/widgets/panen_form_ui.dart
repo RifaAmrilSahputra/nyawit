@@ -45,6 +45,8 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
   List<KebunTruk> _kebunTruk = [];
   Set<int> _selectedPekerja = {};
   Set<int> _selectedTruk = {};
+  Set<int> _recommendedPekerja = {};
+  Set<int> _recommendedTruk = {};
   int? _kebunId;
   int? _lokasiId;
   DateTime _tanggal = DateTime.now();
@@ -138,16 +140,63 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
         .where((item) => item.aktif)
         .toList();
     if (applyDefaults) {
-      _selectedPekerja = _kebunPekerja
-          .where((item) => item.isDefault)
-          .map((item) => item.pekerjaId)
-          .toSet();
-      _selectedTruk = _kebunTruk
-          .where((item) => item.isDefault)
-          .map((item) => item.trukId)
-          .toSet();
-      for (final id in _selectedTruk) {
-        _trukWeightControllers.putIfAbsent(id, TextEditingController.new);
+      final latest = await _panenRepository.getLatestByKebunId(id);
+      if (latest == null) {
+        _lokasiId = null;
+        _method = ShippingMethod.antar;
+        _selectedPekerja = {};
+        _selectedTruk = {};
+        _recommendedPekerja = {};
+        _recommendedTruk = {};
+        for (final controller in _trukWeightControllers.values) {
+          controller.dispose();
+        }
+        _trukWeightControllers.clear();
+      } else {
+        final savedRelations = await Future.wait([
+          if (latest.id != null)
+            _panenPekerjaRepository.getByPanenId(latest.id!)
+          else
+            Future.value(<PanenPekerja>[]),
+          if (latest.id != null)
+            _pengangkutanRepository.getByPanenId(latest.id!)
+          else
+            Future.value(<Pengangkutan>[]),
+        ]);
+        final savedPekerja = savedRelations[0] as List<PanenPekerja>;
+        final savedPengangkutan = savedRelations[1] as List<Pengangkutan>;
+        final linkedPekerjaIds = _kebunPekerja
+            .map((item) => item.pekerjaId)
+            .toSet();
+        final linkedTrukIds = _kebunTruk.map((item) => item.trukId).toSet();
+
+        _lokasiId =
+            latest.lokasiTimbangId != null &&
+                _lokasi.any((item) => item.id == latest.lokasiTimbangId)
+            ? latest.lokasiTimbangId
+            : null;
+        _method = latest.shippingMethod;
+        _selectedPekerja = savedPekerja
+            .map((item) => item.pekerjaId)
+            .where(linkedPekerjaIds.contains)
+            .toSet();
+        _selectedTruk = savedPengangkutan
+            .map((item) => item.trukId)
+            .where(linkedTrukIds.contains)
+            .toSet();
+        _recommendedPekerja = Set<int>.of(_selectedPekerja);
+        _recommendedTruk = Set<int>.of(_selectedTruk);
+        for (final controller in _trukWeightControllers.values) {
+          controller.dispose();
+        }
+        _trukWeightControllers.clear();
+        for (final item in savedPengangkutan) {
+          if (_selectedTruk.contains(item.trukId)) {
+            _trukWeightControllers[item.trukId] = TextEditingController(
+              text: _number(item.beratBersih),
+            );
+          }
+        }
       }
     }
   }
@@ -166,10 +215,6 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
   }
 
   List<Truk> get _availableTruk {
-    final defaultIds = _kebunTruk
-        .where((item) => item.isDefault)
-        .map((item) => item.trukId)
-        .toSet();
     final available = _truks
         .where(
           (item) =>
@@ -178,16 +223,15 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
         )
         .toList();
     available.sort((a, b) {
-      final aDefault = defaultIds.contains(a.id);
-      final bDefault = defaultIds.contains(b.id);
-      if (aDefault != bDefault) return aDefault ? -1 : 1;
+      final aRecommended = _recommendedTruk.contains(a.id);
+      final bRecommended = _recommendedTruk.contains(b.id);
+      if (aRecommended != bRecommended) return aRecommended ? -1 : 1;
       return a.jenis.toLowerCase().compareTo(b.jenis.toLowerCase());
     });
     return available;
   }
 
-  bool _isDefaultTruk(int trukId) =>
-      _kebunTruk.any((item) => item.trukId == trukId && item.isDefault);
+  bool _isRecommendedTruk(int trukId) => _recommendedTruk.contains(trukId);
 
   Future<void> _save() async {
     FocusScope.of(context).unfocus();
@@ -436,8 +480,11 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
                 if (value == _kebunId) return;
                 setState(() {
                   _kebunId = value;
+                  _lokasiId = null;
                   _selectedPekerja = {};
                   _selectedTruk = {};
+                  _recommendedPekerja = {};
+                  _recommendedTruk = {};
                   for (final controller in _trukWeightControllers.values) {
                     controller.dispose();
                   }
@@ -697,6 +744,7 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
   Widget _workerTile(Pekerja item) {
     final colors = Theme.of(context).colorScheme;
     final selected = _selectedPekerja.contains(item.id);
+    final isRecommended = _recommendedPekerja.contains(item.id);
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -716,9 +764,37 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
         value: selected,
         activeColor: colors.primary,
         controlAffinity: ListTileControlAffinity.leading,
-        title: Text(
-          item.nama,
-          style: const TextStyle(fontSize: 14.5, fontWeight: FontWeight.w700),
+        title: Row(
+          children: [
+            Expanded(
+              child: Text(
+                item.nama,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+            if (isRecommended) ...[
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+                decoration: BoxDecoration(
+                  color: colors.primary.withValues(alpha: 0.11),
+                  borderRadius: BorderRadius.circular(99),
+                ),
+                child: Text(
+                  'Rekomendasi',
+                  style: TextStyle(
+                    color: colors.primary,
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ],
         ),
         subtitle: Text(
           item.status,
@@ -902,7 +978,7 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
     final colors = Theme.of(context).colorScheme;
     final id = truk.id!;
     final selected = _selectedTruk.contains(id);
-    final isDefault = _isDefaultTruk(id);
+    final isRecommended = _isRecommendedTruk(id);
     final multipleTrucks = _selectedTruk.length > 1;
 
     return Container(
@@ -940,7 +1016,7 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
                     ),
                   ),
                 ),
-                if (isDefault) ...[
+                if (isRecommended) ...[
                   const SizedBox(width: 8),
                   Container(
                     padding: const EdgeInsets.symmetric(
@@ -952,7 +1028,7 @@ class _PanenFormPageState extends State<PanenFormPageImplementation> {
                       borderRadius: BorderRadius.circular(99),
                     ),
                     child: Text(
-                      'Default',
+                      'Rekomendasi',
                       style: TextStyle(
                         color: colors.primary,
                         fontSize: 10,

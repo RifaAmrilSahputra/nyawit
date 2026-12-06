@@ -80,7 +80,9 @@ class _PanenDetailPageState extends State<PanenDetailPage> {
     );
 
     if (changed == true && mounted) {
-      setState(() => _future = _load());
+      setState(() {
+        _future = _load();
+      });
     }
   }
 
@@ -167,7 +169,11 @@ class _PanenDetailPageState extends State<PanenDetailPage> {
           }
 
           if (snapshot.hasError) {
-            return _ErrorView(onRetry: () => setState(() => _future = _load()));
+            return _ErrorView(
+              onRetry: () => setState(() {
+                _future = _load();
+              }),
+            );
           }
 
           final data = snapshot.data;
@@ -180,7 +186,9 @@ class _PanenDetailPageState extends State<PanenDetailPage> {
             data: data,
             onEdit: () => _edit(data.panen),
             onRefresh: () async {
-              setState(() => _future = _load());
+              setState(() {
+                _future = _load();
+              });
             },
           );
         },

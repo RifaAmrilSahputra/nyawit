@@ -78,6 +78,19 @@ class PanenRepository {
     return Panen.fromMap(result.first);
   }
 
+  Future<Panen?> getLatestByKebunId(int kebunId) async {
+    final db = await _databaseHelper.database;
+    final result = await db.query(
+      'panen',
+      where: 'kebun_id = ?',
+      whereArgs: [kebunId],
+      orderBy: 'id DESC',
+      limit: 1,
+    );
+    if (result.isEmpty) return null;
+    return Panen.fromMap(result.first);
+  }
+
   Future<int> update(Panen panen) async {
     final db = await _databaseHelper.database;
     return db.update(

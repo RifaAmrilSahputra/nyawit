@@ -241,7 +241,9 @@ class _DashboardPageState extends State<DashboardPage> {
   Future<void> _refresh() async {
     final overview = DashboardRepository().loadOverview();
     if (!mounted) return;
-    setState(() => _overview = overview);
+    setState(() {
+      _overview = overview;
+    });
     await Future.wait([overview, _loadQuickActions()]);
   }
 
