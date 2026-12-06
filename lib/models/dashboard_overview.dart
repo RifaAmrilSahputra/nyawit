@@ -4,6 +4,7 @@ class DashboardOverview {
   const DashboardOverview({
     required this.monthLabel,
     required this.harvestThisMonth,
+    this.harvestThisYear = '',
     required this.totalIncome,
     required this.totalCost,
     required this.netProfit,
@@ -33,6 +34,7 @@ class DashboardOverview {
 
   final String monthLabel;
   final String harvestThisMonth;
+  final String harvestThisYear;
   final String totalIncome;
   final String totalCost;
   final String netProfit;

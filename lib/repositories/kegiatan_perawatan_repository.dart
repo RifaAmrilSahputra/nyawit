@@ -32,6 +32,39 @@ class KegiatanPerawatanRepository {
     });
   }
 
+  Future<int> insertComplete(
+    KegiatanPerawatan item,
+    List<KegiatanPerawatanPekerja> pekerjas,
+  ) async {
+    final db = await _helper.database;
+    return await db.transaction<int>((txn) async {
+      final id = await txn.insert('kegiatan_perawatan', item.toMap());
+      final now = DateTime.now();
+
+      await txn.insert(
+        'status_kegiatan_perawatan',
+        StatusKegiatanPerawatan(
+          kegiatanPerawatanId: id,
+          status: StatusKegiatan.rencana.value,
+          tanggal: item.tanggalMulai,
+          keterangan: 'Status awal',
+          createdAt: now,
+          updatedAt: now,
+        ).toMap(),
+      );
+
+      for (final p in pekerjas) {
+        final map = p.toMap()..['kegiatan_perawatan_id'] = id;
+        await txn.insert(
+          'kegiatan_perawatan_pekerja',
+          map,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+      return id;
+    });
+  }
+
   Future<List<KegiatanPerawatan>> getAll({int? kebunId}) async {
     final db = await _helper.database;
     final result = await db.rawQuery('''
@@ -75,7 +108,41 @@ class KegiatanPerawatanRepository {
 
   Future<int> addPayment(PembayaranPerawatan payment) async {
     final db = await _helper.database;
-    return db.insert('pembayaran_perawatan', payment.toMap());
+    if (payment.jumlah <= 0) {
+      throw ArgumentError('Jumlah pembayaran harus lebih dari 0');
+    }
+
+    return db.transaction<int>((txn) async {
+      final kegiatanRows = await txn.query(
+        'kegiatan_perawatan',
+        columns: ['total_biaya'],
+        where: 'id = ?',
+        whereArgs: [payment.kegiatanPerawatanId],
+        limit: 1,
+      );
+      if (kegiatanRows.isEmpty) {
+        throw ArgumentError('Kegiatan perawatan tidak ditemukan');
+      }
+
+      final totalBiaya = (kegiatanRows.first['total_biaya'] as num).toDouble();
+      final paymentRows = await txn.query(
+        'pembayaran_perawatan',
+        columns: ['jumlah'],
+        where: 'kegiatan_perawatan_id = ?',
+        whereArgs: [payment.kegiatanPerawatanId],
+      );
+      final totalDibayar = paymentRows.fold<double>(
+        0,
+        (sum, row) => sum + (row['jumlah'] as num).toDouble(),
+      );
+      final sisa = totalBiaya - totalDibayar;
+
+      if (payment.jumlah > sisa) {
+        throw ArgumentError('Pembayaran melebihi sisa tagihan');
+      }
+
+      return txn.insert('pembayaran_perawatan', payment.toMap());
+    });
   }
 
   Future<List<StatusKegiatanPerawatan>> getStatusHistory(int kegiatanId) async {
@@ -135,6 +202,34 @@ class KegiatanPerawatanRepository {
   }
 
   Future<void> updateWithRelations(
+    KegiatanPerawatan item,
+    List<KegiatanPerawatanPekerja> pekerjas,
+  ) async {
+    final db = await _helper.database;
+    await db.transaction((txn) async {
+      await txn.update(
+        'kegiatan_perawatan',
+        item.toMap(),
+        where: 'id = ?',
+        whereArgs: [item.id],
+      );
+      await txn.delete(
+        'kegiatan_perawatan_pekerja',
+        where: 'kegiatan_perawatan_id = ?',
+        whereArgs: [item.id],
+      );
+      for (final p in pekerjas) {
+        final map = p.toMap()..['kegiatan_perawatan_id'] = item.id;
+        await txn.insert(
+          'kegiatan_perawatan_pekerja',
+          map,
+          conflictAlgorithm: ConflictAlgorithm.ignore,
+        );
+      }
+    });
+  }
+
+  Future<void> updateComplete(
     KegiatanPerawatan item,
     List<KegiatanPerawatanPekerja> pekerjas,
   ) async {

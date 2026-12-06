@@ -546,10 +546,10 @@ class _DashboardPageState extends State<DashboardPage> {
 
                       const SizedBox(height: 25),
 
-                      const _SectionHeader(
+                      _SectionHeader(
                         icon: Icons.insights_rounded,
                         title: 'Performa bulan ini',
-                        subtitle: 'Ringkasan produksi dan keuangan',
+                        subtitle: 'Produksi dan keuangan ${data.monthLabel}',
                       ),
 
                       const SizedBox(height: 12),
@@ -581,7 +581,7 @@ class _DashboardPageState extends State<DashboardPage> {
                       _SectionHeader(
                         icon: Icons.analytics_rounded,
                         title: 'Analitik',
-                        subtitle: 'Pantau perkembangan produksi dan keuangan',
+                        subtitle: 'Tren produksi dan keuangan 7 bulan terakhir',
                       ),
 
                       const SizedBox(height: 12),
@@ -785,7 +785,7 @@ class _DashboardHero extends StatelessWidget {
                     borderRadius: BorderRadius.circular(999),
                   ),
                   child: Text(
-                    data.monthLabel.toUpperCase(),
+                    'TAHUN ${data.monthLabel.split(' ').last}',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 8,
@@ -818,7 +818,7 @@ class _DashboardHero extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            'Produksi bulan ini',
+                            'Produksi tahun ini',
                             style: TextStyle(
                               color: Colors.white70,
                               fontSize: 9,
@@ -826,7 +826,9 @@ class _DashboardHero extends StatelessWidget {
                           ),
                           SizedBox(height: 3),
                           Text(
-                            data.harvestThisMonth,
+                            data.harvestThisYear.isEmpty
+                                ? data.harvestThisMonth
+                                : data.harvestThisYear,
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: 11,
@@ -1109,30 +1111,30 @@ class _ResponsiveKpiGrid extends StatelessWidget {
 
     final items = [
       _KpiData(
-        label: 'Total panen',
+        label: 'Produksi panen',
         value: data.harvestThisMonth,
-        trend: 'BULAN INI',
+        trend: data.monthLabel.toUpperCase(),
         icon: Icons.scale_rounded,
         color: DashboardPalette.of(context).secondary,
       ),
       _KpiData(
         label: 'Pendapatan',
         value: data.totalIncome,
-        trend: 'BULAN INI',
+        trend: data.monthLabel.toUpperCase(),
         icon: Icons.trending_up_rounded,
         color: DashboardPalette.of(context).teal,
       ),
       _KpiData(
         label: 'Total biaya',
         value: data.totalCost,
-        trend: 'BULAN INI',
+        trend: data.monthLabel.toUpperCase(),
         icon: Icons.receipt_long_rounded,
         color: DashboardPalette.of(context).orange,
       ),
       _KpiData(
         label: 'Laba bersih',
         value: data.netProfit,
-        trend: 'BULAN INI',
+        trend: data.monthLabel.toUpperCase(),
         icon: Icons.account_balance_wallet_rounded,
         color: DashboardPalette.of(context).purple,
       ),
@@ -1299,7 +1301,7 @@ class _HarvestProgressCard extends StatelessWidget {
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Produksi bulan ini',
+                  'Produksi ${data.monthLabel}',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: 13,
@@ -1388,10 +1390,10 @@ class _FinancialSummaryCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
+          _CardHeader(
             icon: Icons.account_balance_wallet_rounded,
             title: 'Ringkasan finansial',
-            subtitle: 'Kondisi keuangan bulan ini',
+            subtitle: 'Kondisi keuangan ${data.monthLabel}',
           ),
 
           const SizedBox(height: 17),
@@ -2061,17 +2063,17 @@ class _GardenPerformanceCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const _CardHeader(
+          _CardHeader(
             icon: Icons.park_rounded,
             title: 'Performa kebun',
-            subtitle: 'Kontribusi produksi bulan ini',
+            subtitle: 'Kontribusi produksi ${data.monthLabel}',
           ),
 
           const SizedBox(height: 18),
 
           if (data.gardenPerformance.isEmpty)
             Text(
-              'Belum ada data panen bulan ini.',
+              'Belum ada data panen ${data.monthLabel}.',
               style: TextStyle(
                 color: DashboardPalette.of(context).mutedText,
                 fontSize: 10,
@@ -2203,7 +2205,7 @@ class _CostDistributionCard extends StatelessWidget {
 
           if (data.costDistribution.isEmpty)
             Text(
-              'Belum ada biaya tercatat bulan ini.',
+              'Belum ada biaya tercatat ${data.monthLabel}.',
               style: TextStyle(
                 color: DashboardPalette.of(context).mutedText,
                 fontSize: 10,

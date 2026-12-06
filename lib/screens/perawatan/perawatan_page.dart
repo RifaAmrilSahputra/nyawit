@@ -99,10 +99,42 @@ class _PerawatanPageState extends State<PerawatanPage> {
   }
 
   Future<void> _delete(int id) async {
-    await _repo.delete(id);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Hapus perawatan?'),
+        content: const Text(
+          'Pekerja, riwayat status, dan pembayaran kegiatan ini juga akan dihapus.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('Batal'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(
+              backgroundColor: Theme.of(dialogContext).colorScheme.error,
+            ),
+            onPressed: () => Navigator.pop(dialogContext, true),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
 
-    if (mounted) {
-      await _loadData();
+    if (confirmed != true) return;
+
+    try {
+      await _repo.delete(id);
+      if (mounted) {
+        await _loadData();
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal menghapus perawatan.')),
+        );
+      }
     }
   }
 

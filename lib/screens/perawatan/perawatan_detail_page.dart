@@ -96,23 +96,29 @@ class _PerawatanDetailPageState extends State<PerawatanDetailPage> {
 
     if (result == null) return;
 
-    await _repo.updateStatus(
-      widget.kegiatanId,
-      status,
-      tanggal: result,
-      keterangan: note.isEmpty ? null : note,
-    );
-
-    await _refresh();
+    try {
+      await _repo.updateStatus(
+        widget.kegiatanId,
+        status,
+        tanggal: result,
+        keterangan: note.isEmpty ? null : note,
+      );
+      await _refresh();
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Gagal memperbarui status perawatan.')),
+        );
+      }
+    }
   }
 
   Future<void> _addPayment(KegiatanPerawatan k) async {
+    final sisa = k.totalBiaya - k.totalDibayar;
+    if (sisa <= 0) return;
+
     final amountController = TextEditingController(
-      text:
-          (k.totalDibayar < k.totalBiaya
-                  ? k.totalBiaya - k.totalDibayar
-                  : k.totalBiaya)
-              .toStringAsFixed(0),
+      text: sisa.toStringAsFixed(0),
     );
 
     var tanggal = DateTime.now();
@@ -189,7 +195,16 @@ class _PerawatanDetailPageState extends State<PerawatanDetailPage> {
                   amountController.text.replaceAll(',', '.'),
                 );
 
-                if (amount == null || amount <= 0) return;
+                if (amount == null || amount <= 0 || amount > sisa) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text(
+                        'Jumlah pembayaran harus lebih dari 0 dan tidak melebihi sisa tagihan.',
+                      ),
+                    ),
+                  );
+                  return;
+                }
 
                 final now = DateTime.now();
 
@@ -219,8 +234,18 @@ class _PerawatanDetailPageState extends State<PerawatanDetailPage> {
     noteController.dispose();
 
     if (result != null) {
-      await _paymentRepo.addPayment(result);
-      await _refresh();
+      try {
+        await _paymentRepo.addPayment(result);
+        await _refresh();
+      } catch (_) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(
+              content: Text('Gagal menyimpan pembayaran perawatan.'),
+            ),
+          );
+        }
+      }
     }
   }
 
@@ -361,6 +386,11 @@ class _PerawatanDetailPageState extends State<PerawatanDetailPage> {
                   onComplete: k.statusKegiatan == StatusKegiatan.pengerjaan
                       ? () => _changeStatus(StatusKegiatan.selesai)
                       : null,
+                  onCancel:
+                      k.statusKegiatan == StatusKegiatan.selesai ||
+                          k.statusKegiatan == StatusKegiatan.dibatalkan
+                      ? null
+                      : () => _changeStatus(StatusKegiatan.dibatalkan),
                 ),
 
                 FutureBuilder<List<StatusKegiatanPerawatan>>(

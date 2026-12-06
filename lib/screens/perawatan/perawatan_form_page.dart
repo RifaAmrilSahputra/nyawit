@@ -7,7 +7,6 @@ import 'package:nyawit/models/produk.dart';
 import 'package:nyawit/models/kebun_pekerja.dart';
 import 'package:nyawit/models/pekerja.dart';
 import 'package:nyawit/models/kegiatan_perawatan_pekerja.dart';
-import 'package:nyawit/models/status_kegiatan_perawatan.dart';
 import 'package:nyawit/repositories/kebun_repository.dart';
 import 'package:nyawit/repositories/produk_repository.dart';
 import 'package:nyawit/repositories/tarif_perawatan_repository.dart';
@@ -147,6 +146,7 @@ class _PerawatanFormPageState extends State<PerawatanFormPage> {
     _kebun = await _kebunRepo.getById(kebunId);
 
     _kebunId = kebunId;
+    _selectedPekerjaIds.clear();
 
     _kebunPekerjaRelations = await _kebunPekerjaRepo.getByKebunId(kebunId);
 
@@ -236,47 +236,32 @@ class _PerawatanFormPageState extends State<PerawatanFormPage> {
       );
 
       if (widget.kegiatan == null) {
-        final id = await _repo.insert(kegiatan);
-
-        await _repo.addStatusHistory(
-          StatusKegiatanPerawatan(
-            kegiatanPerawatanId: id,
-            status: StatusKegiatan.rencana.value,
-            tanggal: _tanggalMulai,
-            keterangan: 'Status awal',
-            createdAt: now,
-            updatedAt: now,
-          ),
-        );
-
         final relations = _selectedPekerjaIds
             .map(
               (pid) => KegiatanPerawatanPekerja(
-                kegiatanPerawatanId: id,
+                kegiatanPerawatanId: 0,
                 pekerjaId: pid,
               ),
             )
             .toList();
 
-        await _kpRepo.replaceRelations(id, relations);
+        await _repo.insertComplete(kegiatan, relations);
       } else {
         final updated = kegiatan.copyWith(
           id: widget.kegiatan!.id,
           createdAt: widget.kegiatan!.createdAt,
         );
 
-        await _repo.update(updated);
-
         final relations = _selectedPekerjaIds
             .map(
               (pid) => KegiatanPerawatanPekerja(
-                kegiatanPerawatanId: widget.kegiatan!.id!,
+                kegiatanPerawatanId: 0,
                 pekerjaId: pid,
               ),
             )
             .toList();
 
-        await _kpRepo.replaceRelations(widget.kegiatan!.id!, relations);
+        await _repo.updateComplete(updated, relations);
       }
 
       if (mounted) {
@@ -579,7 +564,14 @@ class _PerawatanFormPageState extends State<PerawatanFormPage> {
         onChanged: (value) async {
           if (value == null) return;
 
-          setState(() => _jenis = value);
+          setState(() {
+            _jenis = value;
+            _produkId = null;
+            _jumlahController.clear();
+            _satuanController.clear();
+            _tarifController.clear();
+            _totalController.text = '0';
+          });
 
           await _loadDefaultTarifAndProduk();
         },
@@ -754,7 +746,12 @@ class _PerawatanFormPageState extends State<PerawatanFormPage> {
           FilteringTextInputFormatter.allow(RegExp(r'[0-9\.,]')),
         ],
         validator: (value) =>
-            double.tryParse((value ?? '').replaceAll(',', '.')) == null
+            (() {
+              final parsed = double.tryParse(
+                (value ?? '').replaceAll(',', '.'),
+              );
+              return parsed == null || parsed < 0;
+            })()
             ? 'Total biaya tidak valid'
             : null,
       );
@@ -821,10 +818,13 @@ class _PerawatanFormPageState extends State<PerawatanFormPage> {
     ),
     keyboardType: const TextInputType.numberWithOptions(decimal: true),
     inputFormatters: [FilteringTextInputFormatter.allow(RegExp(r'[0-9\.,]'))],
-    validator: (value) =>
-        double.tryParse((value ?? '').replaceAll(',', '.')) == null
-        ? 'Tarif tidak boleh negatif'
-        : null,
+    validator: (value) {
+      final parsed = double.tryParse((value ?? '').replaceAll(',', '.'));
+      if (parsed == null || parsed <= 0) {
+        return 'Tarif harus lebih dari 0';
+      }
+      return null;
+    },
     onChanged: (_) => _recalculateTotal(),
   );
 

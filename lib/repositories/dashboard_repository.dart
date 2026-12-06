@@ -100,6 +100,7 @@ class DashboardRepository {
     final harvestByGarden = <int, double>{};
 
     var monthProduction = 0.0;
+    var yearProduction = 0.0;
     var monthIncome = 0.0;
     var monthHarvestCount = 0;
     Panen? lastHarvest;
@@ -125,6 +126,9 @@ class DashboardRepository {
           (value) => value + harvest.beratBersih,
           ifAbsent: () => harvest.beratBersih,
         );
+      }
+      if (harvest.tanggal.year == date.year) {
+        yearProduction += harvest.beratBersih;
       }
     }
 
@@ -248,6 +252,7 @@ class DashboardRepository {
     return DashboardOverview(
       monthLabel: '${_months[date.month - 1]} ${date.year}',
       harvestThisMonth: '${_formatNumber(monthProduction)} kg',
+      harvestThisYear: '${_formatNumber(yearProduction)} kg',
       totalIncome: _formatCurrency(monthIncome),
       totalCost: _formatCurrency(totalCost),
       netProfit: _formatCurrency(monthIncome - totalCost),

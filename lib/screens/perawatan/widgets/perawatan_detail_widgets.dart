@@ -545,16 +545,18 @@ class _WorkStatusSection extends StatelessWidget {
     required this.status,
     required this.onStart,
     required this.onComplete,
+    required this.onCancel,
   });
 
   final StatusKegiatan status;
   final VoidCallback? onStart;
   final VoidCallback? onComplete;
+  final VoidCallback? onCancel;
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final hasAction = onStart != null || onComplete != null;
+    final hasAction = onStart != null || onComplete != null || onCancel != null;
 
     return Container(
       padding: const EdgeInsets.fromLTRB(18, 18, 18, 18),
@@ -653,6 +655,21 @@ class _WorkStatusSection extends StatelessWidget {
                   label: const Text('Tandai Selesai'),
                 ),
               ),
+
+            if (onCancel != null) ...[
+              const SizedBox(height: 8),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  onPressed: onCancel,
+                  icon: const Icon(Icons.cancel_outlined),
+                  label: const Text('Batalkan Perawatan'),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: colors.error,
+                  ),
+                ),
+              ),
+            ],
           ],
         ],
       ),
